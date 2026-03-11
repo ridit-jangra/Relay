@@ -1,0 +1,44 @@
+{
+  "name": "@ridit/relay",
+  "version": "0.1.1",
+  "description": "One port. Any language. Monaco-ready LSP bridge.",
+  "author": "Ridit Jangra <riditjangra09@gmail.com> (https://ridit.space)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ridit-jangra/relay"
+  },
+  "module": "src/index.ts",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server/server.ts",
+    "./client": "./src/client/client.ts",
+    "./utils": "./src/client/utils.ts"
+  },
+  "scripts": {
+    "build": "bun build src/index.ts --outdir dist --target node",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "bun run typecheck",
+    "release": "npm publish --access public"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@types/ws": "^8.18.1",
+    "typescript": "^5"
+  },
+  "peerDependencies": {
+    "monaco-editor": ">=0.30.0"
+  },
+  "peerDependenciesMeta": {
+    "monaco-editor": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "@ridit/relay": "^0.1.1",
+    "vscode-languageserver-protocol": "^3.17.5",
+    "vscode-ws-jsonrpc": "^3.5.0",
+    "ws": "^8.18.0"
+  }
+}
