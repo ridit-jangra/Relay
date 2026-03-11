@@ -21,16 +21,17 @@ export class Server {
   private workspacePath: string | null = null;
   private activeChildren = new Map<string, cp.ChildProcess>();
 
-  register(def: LspServerDefinition) {
+  register(def: LspServerDefinition): this {
     this.definitions.set(def.languageId, def);
     return this;
   }
 
-  setWorkspacePath(p: string) {
+  setWorkspacePath(p: string): this {
     this.workspacePath = p;
+    return this;
   }
 
-  start(port: number = 9721): Promise<void> {
+  start(port = 9721): Promise<void> {
     this.httpServer = http.createServer((_req, res) => {
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(
@@ -61,6 +62,30 @@ export class Server {
         return;
       }
 
+      // Resolve command — static definition takes priority, then resolver
+      let command: string;
+      let args: string[];
+
+      if (def.command) {
+        command = def.command;
+        args = [...(def.args ?? [])];
+      } else if (def.resolve) {
+        const resolved = def.resolve();
+        if (!resolved) {
+          const msg = `[relay] resolver returned null for "${languageId}" — language server not available`;
+          console.error(msg);
+          ws.close(1011, msg);
+          return;
+        }
+        command = resolved.command;
+        args = [...(resolved.args ?? [])];
+      } else {
+        const msg = `[relay] no command or resolver provided for "${languageId}"`;
+        console.error(msg);
+        ws.close(1011, msg);
+        return;
+      }
+
       const prevChild = this.activeChildren.get(languageId);
       if (prevChild && !prevChild.killed) {
         console.log(
@@ -70,7 +95,7 @@ export class Server {
         this.activeChildren.delete(languageId);
       }
 
-      this.spawnAndBridge(def, workspacePath, ws);
+      this.spawnAndBridge(def, command, args, workspacePath, ws);
     });
 
     return new Promise((resolve, reject) => {
@@ -100,13 +125,13 @@ export class Server {
 
   private spawnAndBridge(
     def: LspServerDefinition,
+    command: string,
+    args: string[],
     workspacePath: string,
     ws: WebSocket,
-  ) {
+  ): void {
     const tag = `:${def.languageId}`;
     const env = { ...process.env, ...def.env };
-    const command = def.command;
-    const args = [...(def.args ?? [])];
 
     console.log(`[relay${tag}] spawning: "${command}" cwd="${workspacePath}"`);
 
