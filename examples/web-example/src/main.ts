@@ -1,5 +1,5 @@
 import * as monaco from "monaco-editor";
-import { Client } from "@ridit/relay";
+import { Client } from "../../../src/client/client";
 import "monaco-editor/min/vs/editor/editor.main.css";
 import "./style.css";
 
@@ -19,4 +19,4 @@ editor.setModel(model);
 
 const lspClient = new Client(monaco);
 lspClient.register({ languageId: "python" });
-lspClient.start("C:/workspace");
+lspClient.start("C:\\workspace");
