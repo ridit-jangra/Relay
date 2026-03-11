@@ -12,6 +12,16 @@ ws://127.0.0.1:9721/rust        → rust-analyzer
 
 ---
 
+## Why
+
+The standard approach to Monaco + LSP is [`monaco-languageclient`](https://github.com/TypeFox/monaco-languageclient) — but it pulls in `vscode-languageclient` and the full VSCode extension host model just to wire up completions. That's hundreds of kilobytes of VSCode abstractions built for a different runtime, bolted onto Monaco as an afterthought.
+
+Relay uses only the primitives it actually needs — `vscode-ws-jsonrpc` for WebSocket framing and `vscode-languageserver-protocol` for LSP message types — then talks directly to Monaco's provider APIs. No extension host, no VSCode shims, no adapter layers.
+
+It was extracted from [Meridia](https://github.com/ridit-jangra/Meridia) — a from-scratch code editor — where we needed LSP that fit the stack instead of fighting it. If you're building an editor or any Monaco-based tool, relay gives you full LSP integration without the overhead.
+
+---
+
 ## Install
 
 ```bash

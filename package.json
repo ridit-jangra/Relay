@@ -6,7 +6,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ridit-jangra/relay"
+    "url": "https://github.com/ridit-jangra/Relay"
   },
   "module": "src/index.ts",
   "type": "module",
