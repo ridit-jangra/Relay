@@ -42,25 +42,50 @@ npm install monaco-editor
 
 ### Server (Node / Bun)
 
+The simplest case — command known at startup:
+
 ```typescript
 import { Server } from "@ridit/relay";
 
 const server = new Server();
 
 server.register({
+  languageId: "python",
   command: "pyright-langserver",
   args: ["--stdio"],
-  languageId: "python",
 });
 
 server.register({
+  languageId: "typescript",
   command: "typescript-language-server",
   args: ["--stdio"],
-  languageId: "typescript",
 });
 
 await server.start(9721);
 ```
+
+#### Runtime resolution
+
+Use `resolve` when the command must be discovered at runtime — for example, finding a Python interpreter before locating pylsp. `resolve` is called per connection, so if the language server isn't available the connection fails cleanly without crashing the process.
+
+```typescript
+server.register({
+  languageId: "python",
+  resolve: () => {
+    const python = findPythonInterpreter(); // your own logic
+    if (!python) return null; // closes the WS with a clean error
+
+    const pylsp = findPylsp(python);
+    if (!pylsp) return null;
+
+    return { command: pylsp.command, args: pylsp.args };
+  },
+});
+```
+
+If `resolve` returns `null`, the WebSocket is closed with code `1011` and a descriptive message — no process is spawned.
+
+`command` and `resolve` are mutually exclusive. `command` takes priority if both are provided.
 
 ### Client (Browser)
 
@@ -113,16 +138,22 @@ Once `client.start()` is called, relay registers the following Monaco providers 
 ```typescript
 server.register(def: LspServerDefinition): this
 server.start(port?: number): Promise<void>   // default: 9721
+server.stop(): Promise<void>
 ```
 
 **`LspServerDefinition`**
 
 ```typescript
 {
-  command: string;       // binary name or full path
   languageId: string;    // e.g. "python", "typescript"
+
+  // Option A — static: command resolved at startup
+  command?: string;      // binary name or full path
   args?: string[];       // e.g. ["--stdio"]
-  cwd?: string;          // working directory override
+  env?: Record<string, string>;
+
+  // Option B — dynamic: command resolved per connection
+  resolve?: () => { command: string; args?: string[] } | null;
 }
 ```
 
@@ -153,8 +184,8 @@ On Windows, npm-installed language servers are `.cmd` wrappers. Relay resolves t
 
 ```typescript
 server.register({
-  command: "pyright-langserver",
   languageId: "python",
+  command: "pyright-langserver",
   args: ["--stdio"],
 });
 ```
