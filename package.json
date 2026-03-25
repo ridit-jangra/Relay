@@ -1,6 +1,6 @@
 {
   "name": "@ridit/relay",
-  "version": "0.1.2",
+  "version": "0.1.4",
   "description": "One port. Any language. Monaco-ready LSP bridge.",
   "author": "Ridit Jangra <riditjangra09@gmail.com> (https://ridit.space)",
   "license": "MIT",
@@ -19,7 +19,7 @@
   "scripts": {
     "build": "bun build src/index.ts --outdir dist --target node",
     "typecheck": "tsc --noEmit",
-    "prepublishOnly": "bun run typecheck",
+    "prepublishOnly": "bun run typecheck && bun run build",
     "release": "npm publish --access public"
   },
   "devDependencies": {

@@ -322,7 +322,7 @@ export class Client {
 
   private bind_model(
     def: LspClientDefinition,
-    conn: LspConnection,
+    _: LspConnection,
     model: Monaco.editor.ITextModel,
   ): void {
     const key = model.uri.toString();
