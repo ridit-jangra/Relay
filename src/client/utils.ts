@@ -23,7 +23,12 @@ export function uri_to_path(uri: string): string {
 }
 
 export function normalize_uri(uri: string): string {
-  return uri.toLowerCase();
+  // Case-fold only on case-insensitive filesystems (Windows). On Linux the FS
+  // is case-sensitive, so lowercasing yields paths that don't exist on disk,
+  // breaking didOpen, import resolution, and go-to-definition.
+  const is_windows =
+    typeof navigator !== "undefined" && navigator.userAgent.includes("Windows");
+  return is_windows ? uri.toLowerCase() : uri;
 }
 
 export function model_uri(model: monaco.editor.ITextModel): string {
