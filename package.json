@@ -1,6 +1,6 @@
 {
   "name": "@ridit/relay",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "One port. Any language. Monaco-ready LSP bridge.",
   "author": "Ridit Jangra <riditjangra09@gmail.com> (https://ridit.space)",
   "license": "MIT",
@@ -25,15 +25,8 @@
   "devDependencies": {
     "@types/bun": "latest",
     "@types/ws": "^8.18.1",
+    "monaco-editor": ">=0.30.0",
     "typescript": "^5"
-  },
-  "peerDependencies": {
-    "monaco-editor": ">=0.30.0"
-  },
-  "peerDependenciesMeta": {
-    "monaco-editor": {
-      "optional": true
-    }
   },
   "dependencies": {
     "@ridit/relay": "^0.1.1",

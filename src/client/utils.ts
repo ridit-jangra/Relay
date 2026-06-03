@@ -36,6 +36,22 @@ export function model_uri(model: monaco.editor.ITextModel): string {
   return path_to_uri(raw);
 }
 
+// Canonical form for comparing two file URIs that may differ only in
+// percent-encoding. The relay client emits unencoded URIs (path_to_uri does no
+// escaping) while language servers route through vscode-uri, which escapes
+// spaces and other reserved characters (e.g. "My Project" → "My%20Project").
+// Without decoding, the reverse match used to route server-pushed diagnostics
+// back to a model fails for any workspace path containing such characters.
+export function canonical_uri(uri: string): string {
+  let decoded = uri;
+  try {
+    decoded = decodeURIComponent(uri);
+  } catch {
+    /* malformed escape — fall back to the raw string */
+  }
+  return normalize_uri(decoded);
+}
+
 export function to_lsp_position(
   pos: monaco.Position,
   model: monaco.editor.ITextModel,
@@ -89,6 +105,14 @@ export function lsp_completion_to_monaco(
   const textEdit = item.textEdit as { range: { start: { line: number; character: number }; end: { line: number; character: number } }; newText: string } | undefined;
   const label = item.label as string | { label: string };
 
+  // Auto-import / additional edits. tsserver usually supplies these lazily via
+  // completionItem/resolve, but honour them here too in case a server is eager.
+  const additionalTextEdits = item.additionalTextEdits as
+    | Array<{ range: { start: { line: number; character: number }; end: { line: number; character: number } }; newText: string }>
+    | undefined;
+
+  const command = item.command as { id?: string; command?: string; title?: string; arguments?: unknown[] } | undefined;
+
   return {
     label: item.label as string,
     kind: (((item.kind as number) ?? 1) - 1) as monaco.languages.CompletionItemKind,
@@ -110,7 +134,21 @@ export function lsp_completion_to_monaco(
     filterText: item.filterText as string | undefined,
     preselect: item.preselect as boolean | undefined,
     tags: item.deprecated ? [1] : undefined,
-  };
+    additionalTextEdits: additionalTextEdits?.map((e) => ({
+      range: to_monaco_range(e.range),
+      text: e.newText,
+    })),
+    command: command
+      ? {
+          id: (command.command ?? command.id) as string,
+          title: command.title ?? "",
+          arguments: command.arguments as unknown[] | undefined,
+        }
+      : undefined,
+    // Retained so resolveCompletionItem can round-trip the original LSP item
+    // back to the server (needed for tsserver's lazy auto-import edits).
+    __lsp_item: item,
+  } as monaco.languages.CompletionItem;
 }
 
 export function to_lsp_completion_context(

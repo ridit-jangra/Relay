@@ -12,6 +12,7 @@ import {
   DidChangeTextDocumentNotification,
   DidCloseTextDocumentNotification,
   CompletionRequest,
+  CompletionResolveRequest,
   HoverRequest,
   PublishDiagnosticsNotification,
   DefinitionRequest,
@@ -23,6 +24,7 @@ import {
   path_to_uri,
   uri_to_path,
   normalize_uri,
+  canonical_uri,
   model_uri,
   to_lsp_position,
   to_monaco_range,
@@ -266,6 +268,13 @@ export class Client {
               completionItem: {
                 snippetSupport: true,
                 documentationFormat: ["plaintext", "markdown"],
+                resolveSupport: {
+                  properties: [
+                    "documentation",
+                    "detail",
+                    "additionalTextEdits",
+                  ],
+                },
               },
               contextSupport: true,
             },
@@ -418,9 +427,10 @@ export class Client {
       };
       conn.markReady();
 
+      const target = canonical_uri(uri);
       const model = this.monaco.editor
         .getModels()
-        .find((m) => normalize_uri(model_uri(m)) === normalize_uri(uri));
+        .find((m) => canonical_uri(model_uri(m)) === target);
       if (!model) return;
 
       this.monaco.editor.setModelMarkers(
@@ -650,6 +660,48 @@ export class Client {
           } catch {
             return null;
           }
+        },
+        async resolveCompletionItem(item) {
+          const conn = getConn();
+          const raw = (item as { __lsp_item?: Record<string, unknown> })
+            .__lsp_item;
+          if (!conn?.initialized || !raw) return item;
+          try {
+            const resolved = (await send_request(
+              conn,
+              CompletionResolveRequest.type.method,
+              raw,
+            )) as Record<string, unknown> | null;
+            if (!resolved) return item;
+            const edits = resolved.additionalTextEdits as
+              | Array<{
+                  range: {
+                    start: { line: number; character: number };
+                    end: { line: number; character: number };
+                  };
+                  newText: string;
+                }>
+              | undefined;
+            if (edits?.length) {
+              item.additionalTextEdits = edits.map((e) => ({
+                range: to_monaco_range(e.range),
+                text: e.newText,
+              }));
+            }
+            if (resolved.detail) item.detail = resolved.detail as string;
+            if (resolved.documentation) {
+              item.documentation = {
+                value:
+                  typeof resolved.documentation === "string"
+                    ? resolved.documentation
+                    : ((resolved.documentation as { value?: string }).value ??
+                      ""),
+              };
+            }
+          } catch {
+            /* keep the unresolved item */
+          }
+          return item;
         },
       }),
     );
